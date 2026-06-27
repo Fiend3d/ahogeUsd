@@ -10,11 +10,11 @@
 
 **ahogeUsd** is a Maya native plugin (`ahogeUsd.mll`) that seamlessly exports custom `ahogeShape` nodes to **UsdGeomBasisCurves** — cubic Catmull-Rom splines with per-vertex colour and width — via Maya's built-in USD export pipeline.
 
-Arnold-USD can export `ahoge` to USD too. However, a custom export can be necessary sometimes. 
+Arnold-USD can export `ahoge` to USD. However, a custom export can be necessary sometimes. 
 
 ## Overview
 
-[ahoge](https://www.artstation.com/ahoge_hair) is a hair toolkit for Maya. 
+Ahoge ([ArtStation/ahoge_hair](https://www.artstation.com/ahoge_hair) or [Boosty/ahoge](https://boosty.to/ahoge)) is a hair toolkit for Maya. 
 
 `ahogeShape` node stores all geometry data in plain float attributes:
 
@@ -26,8 +26,6 @@ Arnold-USD can export `ahoge` to USD too. However, a custom export can be necess
 | `outputWidths`      | `float[]` | Per-vertex width values                     |
 
 **ahogeUsd** bridges ahoge's native Maya data with the USD pipeline. Without it, Maya's built-in USD exporter silently skips `ahogeShape` nodes, losing all hair geometry. With the plugin loaded, every `ahogeShape` is automatically translated to a `UsdGeomBasisCurves` primitive — complete with cubic Catmull-Rom interpolation, per-vertex display colour, and width information — ready for downstream rendering, shading, or interchange in any USD-compatible application.
-
-> 💡 Want to support ahoge development? Check out [ahoge on Boosty](https://boosty.to/ahoge) — your contributions help fund ongoing work on the toolkit.
 
 ## Quick Start
 
@@ -63,7 +61,7 @@ Each `ahogeShape` node in the scene will appear as a `UsdGeomBasisCurves` prim w
 | MayaUSD           | Matching version for each Maya target (see table below)      |
 | CMake             | 3.16+                                                        |
 
-### MayaUSD version matrix
+### MayaUSD versions
 
 | Maya   | MayaUSD  | Python | Boost          | USD lib prefix |
 |--------|----------|--------|----------------|----------------|
