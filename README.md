@@ -8,7 +8,7 @@
 [![C++17](https://img.shields.io/badge/C%2B%2B-17-%2300599C)](https://en.cppreference.com/w/cpp/17)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-**ahogeUsd** is a Maya native plugin (`ahogeUsd.mll`) that seamlessly exports custom `ahogeShape` nodes to **UsdGeomBasisCurves** — cubic Catmull-Rom splines with per-vertex colour and width — via Maya's built-in USD export pipeline.
+**ahogeUsd** is a MayaUSD plugin (`ahogeUsd.dll`) that seamlessly exports custom `ahogeShape` nodes to **UsdGeomBasisCurves** — cubic Catmull-Rom splines with per-vertex colour and width — via Maya's built-in USD export pipeline. It auto-loads with MayaUSD — no manual `loadPlugin` required.
 
 Arnold-USD can export `ahoge` to USD. However, a custom export can be necessary sometimes. 
 
@@ -29,13 +29,29 @@ Ahoge ([ArtStation/ahoge_hair](https://www.artstation.com/ahoge_hair) or [Boosty
 
 ## Quick Start
 
-### 1. Load the plugin
+### 1. Install the plugin
 
-```mel
-loadPlugin "ahogeUsd";
+Copy the contents of the install directory (e.g. `C:\ahoge\ahogeUsd\maya2027\`) to a location of your choice. The directory must contain these files:
+
+```
+ahogeUsd.dll
+mayaUsdPlugInfo.json
+resources/
+    plugInfo.json
 ```
 
-### 2. Export to USD
+### 2. Set MayaUSD plugin path (one-time)
+
+`MAYA_PXR_PLUGINPATH_NAME` needs to be set so MayaUSD can discover the plugin. Edit `Maya.env` at `c:\Users\%USERNAME%\Documents\maya\2027\`:
+
+```
+MAYA_PXR_PLUGINPATH_NAME=C:\ahoge\ahogeUsd\maya2027\
+MAYA_PLUG_IN_PATH=c:\ahoge\ahogeUsd\maya2027\
+```
+
+Restart Maya. The plugin auto-loads when MayaUSD initializes.
+
+### 3. Export to USD
 
 Use Maya's built-in USD exporter:
 
@@ -79,7 +95,7 @@ Each `ahogeShape` node in the scene will appear as a `UsdGeomBasisCurves` prim w
 build_all.bat
 ```
 
-This configures, builds, and installs `ahogeUsd.mll` for Maya 2023–2027 into `C:\ahoge\ahogeUsd\mayaXXXX\`.
+This configures, builds, and installs `ahogeUsd.dll` + plugin manifests for Maya 2023–2027 into `C:\ahoge\ahogeUsd\mayaXXXX\`.
 
 **Build a single version:**
 
@@ -105,7 +121,7 @@ cmake -B build -G "Visual Studio 17 2022" -A x64 ^
 cmake --build build --config Release
 ```
 
-The build produces `ahogeUsd.mll`.
+The build produces `ahogeUsd.dll` with manifest files alongside.
 
 ## Python
 

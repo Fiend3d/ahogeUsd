@@ -1,19 +1,19 @@
 /**
- * ahogeUsd - Maya 2023+ native plugin
+ * ahogeUsd - MayaUSD translator plugin
  *
  * Registers a UsdMayaPrimWriter for ahogeShape nodes so that Maya's
- * built-in USD exporter (File -> Export All / Export Selection) writes
- * them as BasisCurves with point, colour and width data.
+ * built-in USD exporter writes them as BasisCurves with point, colour
+ * and width data.
  *
- * Usage:
- *     loadPlugin "ahogeUsd";
- *     // Then use Maya's built-in USD Export
+ * Auto-loaded by MayaUSD via MAYA_PXR_PLUGINPATH_NAME -> mayaUsdPlugInfo.json
+ * -> plugInfo.json.  The mayaPlugin entry tells MayaUSD to call loadPlugin(),
+ * which triggers initializePlugin() -> PrimWriter registration.
  */
 
 // --- Maya API ---
-#include <maya/MFnPlugin.h>
 #include <maya/MFnDependencyNode.h>
 #include <maya/MFnFloatArrayData.h>
+#include <maya/MFnPlugin.h>
 #include <maya/MPlug.h>
 #include <maya/MObject.h>
 #include <maya/MGlobal.h>
@@ -45,16 +45,6 @@ PXR_NAMESPACE_OPEN_SCOPE
 // ============================================================================
 //  AhogeShapeWriter
 // ============================================================================
-//
-//  Translates an ahogeShape Maya node into UsdGeom::BasisCurves.
-//
-//  The shape node is expected to expose these attributes:
-//      numSegments   (int)    - number of segments per curve
-//      outputPoints  (float[]) - flat array of point positions (xyz, xyz, ...)
-//      outputColors  (float[]) - flat array of RGB colour values per vertex
-//      outputWidths  (float[]) - flat array of width values per vertex
-//
-// ============================================================================
 class AhogeShapeWriter : public UsdMayaPrimWriter
 {
 public:
@@ -65,15 +55,9 @@ public:
 
     ~AhogeShapeWriter() override = default;
 
-    /// Main export method - called by the USD exporter for each time sample.
     void Write(const UsdTimeCode& usdTime) override;
 
 #if defined(MAYAUSD_MINOR_VERSION) && MAYAUSD_MINOR_VERSION >= 25
-    /// \brief Declare support for this export context.
-    ///
-    /// MayaUSD 0.25+ (Maya 2024+) requires a CanExport predicate to be
-    /// registered alongside the writer factory.  Without it the exporter
-    /// may skip the node entirely.
     static ContextSupport
     CanExport(const UsdMayaJobExportArgs& exportArgs, const MObject& exportObj)
     {
@@ -88,14 +72,10 @@ AhogeShapeWriter::AhogeShapeWriter(
     UsdMayaWriteJobContext&  jobCtx)
     : UsdMayaPrimWriter(depNodeFn, usdPath, jobCtx)
 {
-    // Define the BasisCurves prim on the stage so it exists before Write()
     UsdStageRefPtr stage = GetUsdStage();
     const SdfPath& path = GetUsdPath();
 
     if (!stage) {
-#if DEBUG_PRINT
-        MGlobal::displayWarning("AhogeShapeWriter: no USD stage available");
-#endif
         return;
     }
 
@@ -104,10 +84,6 @@ AhogeShapeWriter::AhogeShapeWriter(
 
     if (usdPrim) {
         _SetUsdPrim(usdPrim);
-#if DEBUG_PRINT
-        MGlobal::displayInfo(
-            MString("AhogeShapeWriter created for ") + MString(path.GetText()));
-#endif
     }
 }
 
@@ -115,31 +91,20 @@ void AhogeShapeWriter::Write(const UsdTimeCode& timeCode)
 {
     UsdPrim usdPrim = GetUsdPrim();
     if (!usdPrim) {
-#if DEBUG_PRINT
-        MGlobal::displayWarning("No USD prim set");
-#endif
         return;
     }
 
     UsdStageRefPtr stage = GetUsdStage();
     if (!stage) {
-#if DEBUG_PRINT
-        MGlobal::displayWarning("No USD stage available");
-#endif
         return;
     }
 
-    // Build a temporary MFnDependencyNode from the Maya object stored by the base class
     MFnDependencyNode depNodeFn(GetMayaObject());
 
-    // Read numSegments attribute
     int numSegments = 0;
     {
         MPlug plug = depNodeFn.findPlug("numSegments", false);
         if (plug.isNull()) {
-#if DEBUG_PRINT
-            MGlobal::displayWarning("Could not find numSegments attribute");
-#endif
             return;
         }
         numSegments = plug.asInt();
@@ -147,22 +112,15 @@ void AhogeShapeWriter::Write(const UsdTimeCode& timeCode)
 
     const int ptsPerCurve = numSegments + 1;
 
-    // Read outputPoints attribute (flat MFloatArray via MFnFloatArrayData)
     MFloatArray ptsData;
     {
         MPlug plug = depNodeFn.findPlug("outputPoints", false);
         if (plug.isNull()) {
-#if DEBUG_PRINT
-            MGlobal::displayWarning("Could not find outputPoints attribute");
-#endif
             return;
         }
 
         MObject ptsObj = plug.asMObject();
         if (ptsObj.isNull()) {
-#if DEBUG_PRINT
-            MGlobal::displayWarning("outputPoints MObject is null");
-#endif
             return;
         }
 
@@ -171,17 +129,8 @@ void AhogeShapeWriter::Write(const UsdTimeCode& timeCode)
     }
 
     if (ptsData.length() == 0) {
-#if DEBUG_PRINT
-        MGlobal::displayWarning("No point data in outputPoints");
-#endif
         return;
     }
-
-    // Build points array with Catmull-Rom padding
-    // 
-    // The raw data is a flat array of xyz triples.  We group them by
-    // ptsPerCurve, then prepend the first point and append the last
-    // point to satisfy cubic Catmull-Rom boundary requirements.
 
     const int numCurves   = static_cast<int>(ptsData.length()) / (ptsPerCurve * 3);
     const int totalPoints = numCurves * (ptsPerCurve + 2);
@@ -192,32 +141,25 @@ void AhogeShapeWriter::Write(const UsdTimeCode& timeCode)
     for (int c = 0; c < numCurves; ++c) {
         const int offset = c * ptsPerCurve * 3;
 
-        // First point of the chunk (for padding)
         GfVec3f firstPt(ptsData[offset], ptsData[offset + 1], ptsData[offset + 2]);
 
-        // Last point of the chunk (for padding)
         const int lastIdx = offset + (ptsPerCurve - 1) * 3;
         GfVec3f lastPt(ptsData[lastIdx], ptsData[lastIdx + 1], ptsData[lastIdx + 2]);
 
-        // Pad beginning
         built.push_back(firstPt);
 
-        // All interior points
         for (int i = 0; i < ptsPerCurve; ++i) {
             const int idx = offset + i * 3;
             built.push_back(GfVec3f(ptsData[idx], ptsData[idx + 1], ptsData[idx + 2]));
         }
 
-        // Pad end
         built.push_back(lastPt);
     }
 
-    // Get the BasisCurves prim and write point data
     UsdGeomBasisCurves curve(usdPrim);
 
     curve.GetPointsAttr().Set(built, timeCode);
 
-    // Topology – write only once (no authored value yet)
     UsdAttribute vertexCountsAttr = curve.GetCurveVertexCountsAttr();
     if (!vertexCountsAttr.HasAuthoredValue()) {
         VtArray<int> vcounts(numCurves, ptsPerCurve + 2);
@@ -226,7 +168,6 @@ void AhogeShapeWriter::Write(const UsdTimeCode& timeCode)
         curve.CreateBasisAttr(VtValue(UsdGeomTokens->catmullRom));
     }
 
-    // Display colour (vertex interpolated)
     {
         MPlug plug = depNodeFn.findPlug("outputColors", false);
         if (!plug.isNull()) {
@@ -253,7 +194,6 @@ void AhogeShapeWriter::Write(const UsdTimeCode& timeCode)
         }
     }
 
-    // Widths
     {
         MPlug plug = depNodeFn.findPlug("outputWidths", false);
         if (!plug.isNull()) {
@@ -273,28 +213,20 @@ void AhogeShapeWriter::Write(const UsdTimeCode& timeCode)
             }
         }
     }
-
-#if DEBUG_PRINT
-    MGlobal::displayInfo(
-        MString("AhogeShapeWriter: Successfully wrote ") + built.size()
-        + " points to " + GetUsdPath().GetText());
-#endif
 }
 
 PXR_NAMESPACE_CLOSE_SCOPE
 
-// Maya plugin entry points
+// ============================================================================
+//  Maya plugin entry points
+//  MayaUSD calls loadPlugin() via "mayaPlugin" in plugInfo.json,
+//  which triggers initializePlugin() -> PrimWriter registration.
+// ============================================================================
 MStatus initializePlugin(MObject mobject)
 {
-    MFnPlugin plugin(mobject, "Vlad Tagintsev", "0.1.0", "Any");
+    MFnPlugin plugin(mobject, "Vlad Tagintsev", "0.2.0", "Any");
 
-    // Register the writer at runtime.  No TF_REGISTRY_FUNCTION_WITH_TAG
-    // macro is used - static-init is not reliably discovered when loaded
-    // via Maya's loadPlugin().  Fully-qualified pxr:: names are required
-    // here because this function is outside PXR_NAMESPACE_OPEN_SCOPE.
 #if defined(MAYAUSD_MINOR_VERSION) && MAYAUSD_MINOR_VERSION >= 25
-    // MayaUSD 0.25+ (Maya 2024+):  Register with a CanExport predicate,
-    // otherwise the exporter may skip our node.
     pxr::UsdMayaPrimWriterRegistry::Register(
         "ahogeShape",
         pxr::AhogeShapeWriter::CanExport,
@@ -305,7 +237,6 @@ MStatus initializePlugin(MObject mobject)
             return std::make_shared<pxr::AhogeShapeWriter>(depNodeFn, usdPath, jobCtx);
         });
 #else
-    // MayaUSD 0.19 (Maya 2023) - no CanExport support.
     pxr::UsdMayaPrimWriterRegistry::Register(
         "ahogeShape",
         [](const MFnDependencyNode& depNodeFn,
@@ -316,28 +247,14 @@ MStatus initializePlugin(MObject mobject)
         });
 #endif
 
-#if DEBUG_PRINT
-    MGlobal::displayInfo("ahogeUsd loaded - ahogeShape USD writer registered");
-#endif
     return MS::kSuccess;
 }
 
-/**
- * Called when the plugin is unloaded.
- *
- * There is no C++ Unregister() API on UsdMayaPrimWriterRegistry, so we
- * overwrite the entry with a null factory.  This prevents the stale lambda
- * (which captures this DLL's code) from being invoked.
- */
 MStatus uninitializePlugin(MObject /*mobject*/)
 {
-    // Null-out the writer factory so the exporter won't invoke stale code.
     pxr::UsdMayaPrimWriterRegistry::Register(
         "ahogeShape",
         pxr::UsdMayaPrimWriterRegistry::WriterFactoryFn());
 
-#if DEBUG_PRINT
-    MGlobal::displayInfo("ahogeUsd unloaded - ahogeShape USD writer removed");
-#endif
     return MS::kSuccess;
 }

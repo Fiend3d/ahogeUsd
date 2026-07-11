@@ -1,0 +1,21 @@
+{
+    "Plugins": [
+        {
+            "Name": "ahogeUsd",
+            "Type": "library",
+            "Root": "..",
+            "LibraryPath": "ahogeUsd.mll",
+            "Info": {
+                "UsdMaya": {
+                    "JobContextPlugin": {
+                        "mayaPlugin": "ahogeUsd"
+                    },
+                    "PrimWriter": {
+                        "mayaPlugin": "ahogeUsd",
+                        "providesTranslator": ["ahogeShape"]
+                    }
+                }
+            }
+        }
+    ]
+}

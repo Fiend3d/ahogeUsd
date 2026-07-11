@@ -159,6 +159,21 @@ if %ERRORLEVEL% equ 0 (
     echo [WARNING] Could not copy ahogeUsd.mll for Maya %MAYA_VERSION%
 )
 
+copy /Y "%SCRIPT_DIR%\mayaUsdPlugInfo.json" "%TARGET_DIR%\mayaUsdPlugInfo.json"
+if %ERRORLEVEL% equ 0 (
+    echo     mayaUsdPlugInfo.json -^> %TARGET_DIR%\mayaUsdPlugInfo.json
+) else (
+    echo [WARNING] Could not copy mayaUsdPlugInfo.json
+)
+
+if not exist "%TARGET_DIR%\resources" mkdir "%TARGET_DIR%\resources"
+copy /Y "%SCRIPT_DIR%\resources\plugInfo.json" "%TARGET_DIR%\resources\plugInfo.json"
+if %ERRORLEVEL% equ 0 (
+    echo     resources\plugInfo.json -^> %TARGET_DIR%\resources\plugInfo.json
+) else (
+    echo [WARNING] Could not copy resources\plugInfo.json
+)
+
 echo ----------------------------------------------------------------------------
 echo  Maya %MAYA_VERSION% done
 echo ----------------------------------------------------------------------------

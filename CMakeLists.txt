@@ -370,13 +370,28 @@ if(MAYAUSD_FOUND)
 endif()
 
 # ============================================================================
-#  Output a .mll (Maya Loadable Library) on Windows
+#  Output a .dll (loadable by USD / MayaUSD plugin system)
 # ============================================================================
 set_target_properties(ahogeUsd PROPERTIES
     SUFFIX ".mll"
     PREFIX ""
     COMPILE_FLAGS "/GR /EHs /bigobj /MD /DNOMINMAX /DBOOST_ALL_NO_LIB"
     LINK_FLAGS "/export:initializePlugin /export:uninitializePlugin"
+)
+
+# ============================================================================
+#  Copy plugin manifest files alongside the .dll for development builds
+# ============================================================================
+add_custom_command(TARGET ahogeUsd POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CMAKE_SOURCE_DIR}/mayaUsdPlugInfo.json"
+        "$<TARGET_FILE_DIR:ahogeUsd>/mayaUsdPlugInfo.json"
+    COMMAND ${CMAKE_COMMAND} -E make_directory
+        "$<TARGET_FILE_DIR:ahogeUsd>/resources"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CMAKE_SOURCE_DIR}/resources/plugInfo.json"
+        "$<TARGET_FILE_DIR:ahogeUsd>/resources/plugInfo.json"
+    COMMENT "Copying plugin manifest files"
 )
 
 # ============================================================================
