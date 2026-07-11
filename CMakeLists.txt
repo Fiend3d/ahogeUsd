@@ -375,8 +375,8 @@ endif()
 set_target_properties(ahogeUsd PROPERTIES
     SUFFIX ".mll"
     PREFIX ""
-    COMPILE_FLAGS "/GR /EHs /bigobj /MD /DNOMINMAX /DBOOST_ALL_NO_LIB"
-    LINK_FLAGS "/export:initializePlugin /export:uninitializePlugin"
+    COMPILE_FLAGS "/GR /EHs /bigobj /MD /DNOMINMAX /DBOOST_ALL_NO_LIB /DMFB_ALT_PACKAGE_NAME=ahogeUsd"
+    LINK_FLAGS "/export:initializePlugin /export:uninitializePlugin /OPT:NOREF"
 )
 
 # ============================================================================

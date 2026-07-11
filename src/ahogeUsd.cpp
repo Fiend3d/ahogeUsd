@@ -34,6 +34,7 @@
 #include <pxr/usd/usdGeom/tokens.h>
 #include <pxr/base/gf/vec3f.h>
 #include <pxr/base/vt/array.h>
+#include <pxr/base/tf/registryManager.h>
 #include <pxr/usd/usd/timeCode.h>
 #include <pxr/usd/usd/attribute.h>
 
@@ -215,46 +216,67 @@ void AhogeShapeWriter::Write(const UsdTimeCode& timeCode)
     }
 }
 
+// ============================================================================
+//  PrimWriter registration function
+//  Called by TfRegistryManager when SubscribeTo<UsdMayaPrimWriterRegistry>()
+//  is triggered.  Registering inside this call chain allows
+//  TfRegistryManager::AddFunctionForUnload to track the unload function,
+//  avoiding the "Couldn't add unload function" error.
+// ============================================================================
+static void AhogeShapeWriter_RegisterFn(UsdMayaPrimWriterRegistry*, void*)
+{
+#if defined(MAYAUSD_MINOR_VERSION) && MAYAUSD_MINOR_VERSION >= 25
+    UsdMayaPrimWriterRegistry::Register(
+        "ahogeShape",
+        AhogeShapeWriter::CanExport,
+        [](const MFnDependencyNode& depNodeFn,
+           const SdfPath&           usdPath,
+           UsdMayaWriteJobContext&  jobCtx) -> UsdMayaPrimWriterSharedPtr {
+            return std::make_shared<AhogeShapeWriter>(depNodeFn, usdPath, jobCtx);
+        });
+#else
+    UsdMayaPrimWriterRegistry::Register(
+        "ahogeShape",
+        [](const MFnDependencyNode& depNodeFn,
+           const SdfPath&           usdPath,
+           UsdMayaWriteJobContext&  jobCtx) -> UsdMayaPrimWriterSharedPtr {
+            return std::make_shared<AhogeShapeWriter>(depNodeFn, usdPath, jobCtx);
+        });
+#endif
+}
+
 PXR_NAMESPACE_CLOSE_SCOPE
 
 // ============================================================================
 //  Maya plugin entry points
-//  MayaUSD calls loadPlugin() via "mayaPlugin" in plugInfo.json,
-//  which triggers initializePlugin() -> PrimWriter registration.
+//  MayaUSD calls loadPlugin() via "mayaPlugin" in plugInfo.json.
+//
+//  We manually register our writer function with TfRegistryManager and then
+//  trigger it via SubscribeTo.  This bypasses the ARCH_CONSTRUCTOR / .pxrctor
+//  mechanism (which gets stripped by the linker on Windows) while keeping
+//  the Register() call inside the SubscribeTo call chain so that
+//  AddFunctionForUnload works correctly.
 // ============================================================================
 MStatus initializePlugin(MObject mobject)
 {
     MFnPlugin plugin(mobject, "Vlad Tagintsev", "0.2.0", "Any");
 
-#if defined(MAYAUSD_MINOR_VERSION) && MAYAUSD_MINOR_VERSION >= 25
-    pxr::UsdMayaPrimWriterRegistry::Register(
-        "ahogeShape",
-        pxr::AhogeShapeWriter::CanExport,
-        [](const MFnDependencyNode& depNodeFn,
-           const pxr::SdfPath&           usdPath,
-           pxr::UsdMayaWriteJobContext&  jobCtx)
-            -> pxr::UsdMayaPrimWriterSharedPtr {
-            return std::make_shared<pxr::AhogeShapeWriter>(depNodeFn, usdPath, jobCtx);
-        });
-#else
-    pxr::UsdMayaPrimWriterRegistry::Register(
-        "ahogeShape",
-        [](const MFnDependencyNode& depNodeFn,
-           const pxr::SdfPath&           usdPath,
-           pxr::UsdMayaWriteJobContext&  jobCtx)
-            -> pxr::UsdMayaPrimWriterSharedPtr {
-            return std::make_shared<pxr::AhogeShapeWriter>(depNodeFn, usdPath, jobCtx);
-        });
-#endif
+    pxr::Tf_RegistryInitCtor("ahogeUsd");
+
+    pxr::Tf_RegistryInit::Add(
+        "ahogeUsd",
+        reinterpret_cast<pxr::TfRegistryManager::RegistrationFunctionType>(
+            pxr::AhogeShapeWriter_RegisterFn),
+        "UsdMayaPrimWriterRegistry");
+
+    pxr::TfRegistryManager::GetInstance().SubscribeTo<
+        pxr::UsdMayaPrimWriterRegistry>();
 
     return MS::kSuccess;
 }
 
 MStatus uninitializePlugin(MObject /*mobject*/)
 {
-    pxr::UsdMayaPrimWriterRegistry::Register(
-        "ahogeShape",
-        pxr::UsdMayaPrimWriterRegistry::WriterFactoryFn());
-
+    pxr::Tf_RegistryInitDtor("ahogeUsd");
     return MS::kSuccess;
 }
