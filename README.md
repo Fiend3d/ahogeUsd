@@ -8,7 +8,7 @@
 [![C++17](https://img.shields.io/badge/C%2B%2B-17-%2300599C)](https://en.cppreference.com/w/cpp/17)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-**ahogeUsd** is a MayaUSD plugin (`ahogeUsd.dll`) that seamlessly exports custom `ahogeShape` nodes to **UsdGeomBasisCurves** — cubic Catmull-Rom splines with per-vertex colour and width — via Maya's built-in USD export pipeline. It auto-loads with MayaUSD — no manual `loadPlugin` required.
+**ahogeUsd** is a MayaUSD plugin that seamlessly exports custom `ahogeShape` nodes to **UsdGeomBasisCurves** — cubic Catmull-Rom splines with per-vertex colour and width — via Maya's built-in USD export pipeline. It auto-loads with MayaUSD — no manual `loadPlugin` required.
 
 Arnold-USD can export `ahoge` to USD. However, a custom export can be necessary sometimes. 
 
